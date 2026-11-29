@@ -4,6 +4,21 @@ All notable changes to **mesa-aliveos** will be documented in this file.
 
 ---
 
+## [26.3.1-5] - 2026-11-29
+
+### Upstream Mesa MR `!46135` & `!45340` Integration (`0009`, `0010`)
+- **`0009-mesa-mr46135-nv50-nvc0-surface-clear-fixes.patch`** (upstream MR `!46135` commit `f6f4f55b`, merged in `main`; the first 3 commits `7a93a74b`, `ad784a5a`, `6f79c266` are already included in Mesa `26.3.1`):
+  - `nv50,nvc0`: clear through a driver surface on the stack instead of reading past `pipe_surface` templates.
+- **`0010-mesa-mr45340-nouveau-vaapi-codec-fixes.patch`** (selected non-overlapping commits from MR `!45340`):
+  - `1fcec6d3`: keep H.264 references in the same VP slot (`nouveau_vp3`).
+  - `1f2b23a0`: stop advertising unsupported H.264 High 10, 4:2:2, and 4:4:4 profiles.
+  - `3e464d2d`: report the size of exported DMABUF buffers (`nouveau_screen`).
+  - `81a79f24`, `3af5cb8a`, `2d388360`: VC-1 start code, microcode selection, and picture height fixes.
+  - `06cc5acb`, `f935b2c6`: MPEG-2 quantiser matrix and field order fixes.
+  - *(Skipped `3fe47979` already in `0003`, `9e523913` covered by `0003`, and `f31fd5c3` covered by `0006`.)*
+
+---
+
 ## [26.3.1-4] - 2026-11-24
 
 ### Nouveau `nvc0` Experimental Draw Batching (`0008`)

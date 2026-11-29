@@ -2,7 +2,7 @@
 
 pkgname=mesa-aliveos
 pkgver=26.3.1
-pkgrel=4
+pkgrel=5
 pkgdesc="Open-source OpenGL and VA-API drivers (AliveOS patched Mesa)"
 url="https://github.com/Twilight0/mesa-aliveos"
 arch=('x86_64')
@@ -76,6 +76,8 @@ source=(
   "0006-nouveau-nvc0-progressive-nv12-msppp-and-yuv-modifiers.patch"
   "0007-nouveau-codegen-force-linear-interpolation-for-TGSI_.patch"
   "0008-nouveau-nvc0-gate-draw-batching-behind-NOUVEAU_BATCH.patch"
+  "0009-mesa-mr46135-nv50-nvc0-surface-clear-fixes.patch"
+  "0010-mesa-mr45340-nouveau-vaapi-codec-fixes.patch"
 )
 sha256sums=(
   '4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961'
@@ -87,6 +89,8 @@ sha256sums=(
   'cc2f7bc15f798d5ed1aefb374ed89dae6799dbfbbe6622b9d80495f560c4bad9'
   '5bf450610a2cd0db147cf94542d117274652d612c0738c933d94c7a4d63df479'
   'c9a5679c385535db28a1c914d4d5bff1f143e1b5096f214e54a0e176f447ee80'
+  '08c7ba91e843a90ac74157afa5706e2b1b13b624871216df8fe506baeb598fc5'
+  '3d96f43f1dbe0914907a5a618ad35a2144ed48f1d177b56717fea5af4b453635'
 )
 
 prepare() {
