@@ -4,6 +4,24 @@ All notable changes to **mesa-aliveos** will be documented in this file.
 
 ---
 
+## [26.3.1-6] - 2026-12-03
+
+### Nouveau Fermi Stability, Wayland EGL & `drirc` Fixes (`0011`, `0012`, `0013`)
+- **`0011-nouveau-codegen-clamp-ssbo-offsets-before-u64-add.patch`** (`nv50_ir_lowering_nvc0.h`, `nv50_ir_lowering_nvc0.cpp`):
+  - Deduplicated `handleATOM()` and `handleLDST()` `FILE_MEMORY_BUFFER` bounds checks into `NVC0LoweringPass::lowerMemoryBufferOp()`.
+  - Fixed 32-bit unsigned wrap-around in `offset + size > length` by checking `length < size || offset > length - size`, and clamped `ptrOffset` via `OP_MIN` before `OP_ADD(TYPE_U64)` so speculative/out-of-bounds SSBO loads, stores, and atomics cannot fault with `OOR_ADDR` / `PT_NOT_PRESENT`.
+  - Verified on `NVC3` (`GL_COMPUTE_SHADER` with negative, out-of-bounds, and wrap-around indices: `glGetError=0`, valid indices preserved, zero GPU faults).
+- **`0012-nouveau-nvc0-restrict-10bit-and-16bit-display-formats-on-fermi.patch`** (`nvc0_screen.c`):
+  - Restricted `PIPE_BIND_DISPLAY_TARGET` and `PIPE_BIND_SCANOUT` on pre-Kepler (`class_3d < NVE4_3D_CLASS`) for `>8 bpc` RGB color formats (`10`-bit `2101010` and `16`-bit/float `16161616`), so Wayland/EGL/GBM clients cleanly match `8`-bit visuals instead of hitting `EGL_BAD_MATCH` (verified with `eglinfo -p wayland` on `NVC3`).
+- **`0013-drirc-disable-mesa_glthread-by-default-on-nouveau.patch`** (`src/util/00-mesa-defaults.conf`):
+  - Added `<device driver="nouveau">` default profile setting `mesa_glthread_driver=false` and `mesa_glthread_app_profile=0` to prevent asynchronous pushbuf reordering races.
+- **Verification & Audit**:
+  - Audited `nouveau_buffer.c`, `nvc0_surface.c` (`0009`), and `nvc0_state_validate.c`: 256-byte (`0x100`) RT/buffer alignment is already enforced.
+  - Audited `nv50_ir_from_nir.cpp` (`0007`) and `nvc0_program.c`: `gl_FragCoord.z` (`TGSI_SEMANTIC_POSITION`, slot `0x78`, `fp->hdr[5]` bit 30, `OP_LINTERP`) is already properly handled.
+  - Verified `GL_ARB_indirect_parameters`, `GL_ARB_pipeline_statistics_query`, `GL_ARB_transform_feedback_overflow_query`, and `GL_ARB_gl_spirv` are exposed on `NVC3` (`glxinfo`, OpenGL `4.6`).
+
+---
+
 ## [26.3.1-5] - 2026-11-29
 
 ### Upstream Mesa MR `!46135` & `!45340` Integration (`0009`, `0010`)

@@ -64,22 +64,22 @@ Both approaches were implemented and verified on dedicated git branches in `src-
 
 ## 6. Compute, OpenGL 4.x Stability & Desktop Compatibility (`nvc0` / Wayland EGL)
 
-- [ ] **Fermi SSBO 64-Bit Address Bounds Clamping (`TargetNVC0`)**
-  - File: `src/gallium/drivers/nouveau/codegen/nv50_ir_target_nvc0.cpp` (`emitSSBOOp`)
-  - Clamp effective SSBO offsets via `MIN(offset, buffer_size - access_size)` before 64-bit pointer construction so out-of-range compute/fragment reads/writes do not trigger `GPC/TPC/MP trap: warp [OOR_ADDR]` and `PT_NOT_PRESENT` faults (observed in Blender 4.x).
-- [ ] **Color Target 256-Byte (`0x100`) Base Alignment Enforcement**
-  - File: `src/gallium/drivers/nouveau/nvc0/nvc0_surface.c`
-  - Enforce `ALIGN(offset, 256)` on render target base addresses sent to `NV9097_SET_COLOR_TARGET_B` (`0x0804`), complementing `nouveau-dkms`'s BO/GEM alignment to prevent `PGRAPH DATA_ERROR [INVALID_VALUE]` on suballocated buffers.
-- [ ] **Wayland EGL Visual Format Matching & Graceful Fallback**
-  - File: `src/egl/drivers/dri2/platform_wayland.c`
-  - Filter out unsupported 10-bit (`RGB10_A2`) and float surface formats on pre-Kepler/Fermi hardware so Wayland clients (e.g. Blender) match 8-bit visuals cleanly instead of hitting `EGL_BAD_MATCH`.
-- [ ] **Nouveau Fermi `drirc` (`mesa_glthread=false`)**
-  - File: `/usr/share/drirc.d/10-nouveau-fermi.conf` (or `00-mesa-defaults.conf`)
-  - Disable `mesa_glthread` by default on Nouveau Fermi to prevent asynchronous pushbuf reordering races.
-- [ ] **Missing Native OpenGL 4.5 / 4.6 Extensions on `nvc0`**
-  - `GL_ARB_indirect_parameters` (`NV9097_SET_MME_SHADOW` + indirect draw counter reads on `0x9097`)
-  - `GL_ARB_pipeline_statistics_query` & `GL_ARB_transform_feedback_overflow_query` (`0x9097` method `0x1b00` `QUERY_COUNTER`)
-  - `GL_ARB_gl_spirv` & `GL_ARB_spirv_extensions` (wire `nir_spirv` into `nvc0_program.c` -> `TargetNVC0`)
+- [x] **Fermi SSBO 64-Bit Address Bounds Clamping (`TargetNVC0`)**
+  - Files: `src/gallium/drivers/nouveau/codegen/nv50_ir_lowering_nvc0.cpp`, `nv50_ir_lowering_nvc0.h` (`0011`)
+  - Clamps effective SSBO offsets via `MIN(offset, length - end)` (with `length < end` guard to avoid 32-bit unsigned wrap-around) before `OP_ADD(TYPE_U64)` pointer construction in `lowerMemoryBufferOp()`, preventing `OOR_ADDR` / `PT_NOT_PRESENT` faults on OOB reads/writes/atomics (verified on `NVC3`).
+- [x] **Color Target 256-Byte (`0x100`) Base Alignment Enforcement**
+  - Files: `src/gallium/drivers/nouveau/nouveau_buffer.c`, `nvc0/nvc0_surface.c` (`0009`)
+  - Audited: `nouveau_buffer_allocate` already aligns buffer widths to `0x100`, `nouveau_mm` uses `MM_MIN_ORDER = 7` (`128B`), and `nvc0_clear_buffer` handles `offset & 0xff` alignment.
+- [ ] **Non-Fatal Compute/Shader Fault Containment & Zero-Page / OOB Guarding (Mesa-Side)**
+  - Complement `TargetNVC0` SSBO bounds clamping with safe OOB read/write lowering in `nv50_ir` / `nvc0` so invalid shader/compute dispatches never trigger fatal channel kills (`nvkm_runl_rc_cgrp`).
+- [x] **Wayland EGL Visual Format Matching & Graceful Fallback**
+  - File: `src/gallium/drivers/nouveau/nvc0/nvc0_screen.c` (`0012`)
+  - Restricted `PIPE_BIND_DISPLAY_TARGET | PIPE_BIND_SCANOUT` for `>8 bpc` RGB formats (`10`-bit and `16`-bit/float) on pre-Kepler (`class_3d < NVE4_3D_CLASS`); verified `eglinfo -p wayland` on `NVC3` exposes only `8`-bit visuals.
+- [x] **Nouveau Fermi `drirc` (`mesa_glthread=false`)**
+  - File: `src/util/00-mesa-defaults.conf` (`0013`)
+  - Added `<device driver="nouveau">` setting `mesa_glthread_driver=false` and `mesa_glthread_app_profile=0` by default.
+- [x] **Missing Native OpenGL 4.5 / 4.6 Extensions on `nvc0`**
+  - Verified in `nvc0_screen.c` and `glxinfo` on `NVC3`: `GL_ARB_indirect_parameters`, `GL_ARB_pipeline_statistics_query`, `GL_ARB_transform_feedback_overflow_query`, and `GL_ARB_gl_spirv` are already exposed.
 - [ ] **Mesa Rusticl: Raise `CL_DEVICE_MAX_MEM_ALLOC_SIZE`**
   - Location: `src/gallium/drivers/nouveau/nvc0/`
   - Raise single-buffer allocation cap from 25% of VRAM (`768 MiB`) to ~90% (`~2.75 GiB`) so `llama.cpp` and `CLBlast` can load quantized SLM weights into contiguous buffers.
