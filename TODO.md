@@ -52,15 +52,19 @@ Both approaches were implemented and verified on dedicated git branches in `src-
 
 ## 5. Compiler & Gallium `nvc0` Performance (`nv50_ir` / Z-Cull / Tile Compression)
 
+- [ ] **Reduce `nvc0` Draw-Call / State-Validation & `GEM_PUSHBUF` Overhead**
+  - Files: `src/gallium/drivers/nouveau/nvc0/nvc0_state_validate.c`, `nvc0_vbo.c`, `nouveau_winsys.h`
+  - *1080p `GF106M` (`0f`) benchmark signal:* On draw-call/state-heavy `glmark2` `ideas`, Vulkan (`Zink/NVK GF106`) beat native OpenGL `nvc0` by **2.0x (`649` vs `326 FPS`)** even with Zink translation overhead.
+  - Trim redundant `nvc0_validate_3d` state checks and constant-buffer re-uploads, re-evaluate `mesa_glthread` stability once Fermi context-teardown/locking is verified, and investigate migrating `nvc0` submission toward modern `NOUVEAU_EXEC` / `VM_BIND` UAPI to reduce per-flush `DRM_IOCTL_NOUVEAU_GEM_PUSHBUF` syscall overhead.
 - [ ] **Dual-Issue Warp Scheduling & Superscalar Execution in `nv50_ir`**
   - Files: `src/nouveau/codegen/nv50_ir_*.cpp` / `src/gallium/drivers/nouveau/codegen/`
-  - Fermi SM20 (`GF100`/`GF104`/`GF106`) features two warp schedulers and two instruction dispatch units per SM capable of co-issuing independent instruction pairs (e.g. ALU + TEX/MEM or INT + FP32 FMA). Enhance `nv50_ir` scheduling to bundle dual-issue pairs.
+  - Fermi SM20/SM21 (`GF100`/`GF104`/`GF106`) features two warp schedulers and superscalar dispatch units per SM capable of co-issuing independent instruction pairs (e.g. ALU + TEX/MEM or INT + FP32 FMA). Enhance `nv50_ir` scheduling to bundle dual-issue pairs (`terrain`: `60 FPS`, `jellyfish`: `504 FPS` at 1080p `0f`).
 - [ ] **Register Spilling Mitigation & Graph-Coloring Constant Rematerialization**
   - File: `src/gallium/drivers/nouveau/codegen/nv50_ir_ra.cpp`
-  - Rematerialize uniform expressions, constants, and address calculations during register allocation instead of spilling to slow local VRAM.
+  - Rematerialize uniform expressions, constants, and address calculations during register allocation instead of spilling to slow local DDR3 VRAM (especially impactful on register-heavy fragment shaders like `terrain` and `jellyfish`).
 - [ ] **Lossless Z-Cull & Color Tile Compression Integration**
   - Files: `src/gallium/drivers/nouveau/nv50/nv50_surface.c`, `nvc0/`
-  - Bind kernel `TAGRAM` buffer allocations (paired with `nouveau-dkms`) to depth/stencil and color targets to activate hardware Z-Cull and tile compression, reducing rasterization memory bus pressure.
+  - Bind kernel `TAGRAM` buffer allocations (paired with `nouveau-dkms`) to depth/stencil and color targets to activate hardware Z-Cull and tile compression, reducing DDR3 rasterization bandwidth pressure (`terrain`: `60 FPS`, `refract`: `124 FPS` at `95%` HW busy).
 
 ## 6. Compute, OpenGL 4.x Stability & Desktop Compatibility (`nvc0` / Wayland EGL)
 
