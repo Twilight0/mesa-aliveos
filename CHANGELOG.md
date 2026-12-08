@@ -4,6 +4,13 @@ All notable changes to **mesa-aliveos** will be documented in this file.
 
 ---
 
+## [26.3.1-10] - 2026-12-08
+
+### Packaging
+- Maintenance `pkgrel` rebuild bump (`26.3.1-9` -> `26.3.1-10`) synced across GitHub and AUR (`provides` updated to `1:26.3.1-10`).
+
+---
+
 ## [26.3.1-9] - 2026-12-08
 
 ### Upstream Mesa MR `!46660` & `!45340` (`mesa-nouveau-fixes` `v2.2.0`) Import (`0015`, `0016`)
