@@ -49,17 +49,20 @@ Both approaches were implemented and verified on dedicated git branches in `src-
 - [ ] Test MPEG-1/2 and VC-1 hardware decoding clips through VA-API to confirm VP4 teardown and fence sync beyond H.264.
 - [ ] Check `src/gallium/frontends/va/decode.c` (`handleVASliceDataBufferType`) for packed multi-slice H.264 buffers without start codes between slices.
 - [x] **Package & distribute `mesa-aliveos` 26.3.1-1** — published to GitHub (`Twilight0/mesa-aliveos`), AUR (`mesa-aliveos`), and `aliveos-repo` (`v26.3.1-1`).
+- [x] **Import remaining `francesco-stimola/mesa-nouveau-fixes` (`v2.2.0`, MR `!46660` & `!45340`) patches (`0015`, `0016`)**
+  - `0015`: `vl/compositor` progressive `VL_COMPOSITOR_NONE` `bob` fix (`35.22 dB -> inf` bit-exact H.264 `scale_vaapi` PSNR on `NVC3`), `nvc0_video_buffer_create_with_modifiers` for GStreamer VA, `nvc0_dmabuf_storage_type`, VP3 (`nv98`) progressive `NV12` + `bitplane_bo` teardown wait + `mpeg12_last_structure` reset, and VP2 (`nv84`) progressive `nv50_blit_weave`.
+  - `0016`: Tesla VP2 (`nv84`) H.264 (`0022`–`0028`), MPEG-2 (`0030`–`0033`), and decode-only VA entrypoint (`0034`) fixes.
 
 ## 5. Compiler & Gallium `nvc0` Performance (`nv50_ir` / Z-Cull / Tile Compression)
 
-- [ ] **Reduce `nvc0` Draw-Call / State-Validation & `GEM_PUSHBUF` Overhead**
+- [ ] **Reduce `nvc0` Draw-Call / State-Validation & `GEM_PUSHBUF` Overhead** (note: skipping `PUSH_KICK` in `nvc0_draw_vbo()` requires retaining `3D_IDX`/`3D_TEXT`/`3D_BINDLESS`/`3D_VTX_TMP` in `bufctx_3d` until kick/flush to avoid dynamic VBO/texture corruption)
   - Files: `src/gallium/drivers/nouveau/nvc0/nvc0_state_validate.c`, `nvc0_vbo.c`, `nouveau_winsys.h`
   - *1080p `GF106M` (`0f`) benchmark signal:* On draw-call/state-heavy `glmark2` `ideas`, Vulkan (`Zink/NVK GF106`) beat native OpenGL `nvc0` by **2.0x (`649` vs `326 FPS`)** even with Zink translation overhead.
   - Trim redundant `nvc0_validate_3d` state checks and constant-buffer re-uploads, re-evaluate `mesa_glthread` stability once Fermi context-teardown/locking is verified, and investigate migrating `nvc0` submission toward modern `NOUVEAU_EXEC` / `VM_BIND` UAPI to reduce per-flush `DRM_IOCTL_NOUVEAU_GEM_PUSHBUF` syscall overhead.
 - [ ] **Dual-Issue Warp Scheduling & Superscalar Execution in `nv50_ir`**
   - Files: `src/nouveau/codegen/nv50_ir_*.cpp` / `src/gallium/drivers/nouveau/codegen/`
   - Fermi SM20/SM21 (`GF100`/`GF104`/`GF106`) features two warp schedulers and superscalar dispatch units per SM capable of co-issuing independent instruction pairs (e.g. ALU + TEX/MEM or INT + FP32 FMA). Enhance `nv50_ir` scheduling to bundle dual-issue pairs (`terrain`: `60 FPS`, `jellyfish`: `504 FPS` at 1080p `0f`).
-- [ ] **Register Spilling Mitigation & Graph-Coloring Constant Rematerialization**
+- [x] **Register Spilling Mitigation & Graph-Coloring Constant Rematerialization** (`0014` immediate & constbuf rematerialization in `SpillCodeInserter::run()`)
   - File: `src/gallium/drivers/nouveau/codegen/nv50_ir_ra.cpp`
   - Rematerialize uniform expressions, constants, and address calculations during register allocation instead of spilling to slow local DDR3 VRAM (especially impactful on register-heavy fragment shaders like `terrain` and `jellyfish`).
 - [ ] **Lossless Z-Cull & Color Tile Compression Integration**
@@ -87,6 +90,9 @@ Both approaches were implemented and verified on dedicated git branches in `src-
 - [ ] **Mesa Rusticl: Raise `CL_DEVICE_MAX_MEM_ALLOC_SIZE`**
   - Location: `src/gallium/drivers/nouveau/nvc0/`
   - Raise single-buffer allocation cap from 25% of VRAM (`768 MiB`) to ~90% (`~2.75 GiB`) so `llama.cpp` and `CLBlast` can load quantized SLM weights into contiguous buffers.
+- [ ] **Mesa Rusticl: Enable `gallium-rusticl` & Optimize `h2d_pinned` Upload Throughput**
+  - Files: `PKGBUILD` (`-D gallium-rusticl=true`), `src/gallium/drivers/nouveau/nouveau_buffer.c`, `nvc0/nvc0_transfer.c`
+  - Unify OpenCL/Rusticl with `mesa-aliveos` `nv50_ir` patches (e.g. `0011` SSBO bounds clamping) and investigate why `clpeak` `h2d_pinned` measures `1.18 GB/s` while `d2h_pinned` reaches `8.23 GB/s` on `NVC3`.
 
 ## 7. Hardware Video Encoding, Hybrid H.265/HEVC & Vulkan (`VA-API` / `nvk-fermi`)
 
@@ -110,3 +116,198 @@ Both approaches were implemented and verified on dedicated git branches in `src-
 - [ ] **Fermi Vulkan 1.0 / 1.1 (`nvk-fermi`) & Zink** — *Tracked in sibling project `vulkan-nouveau-aliveos`*
   - Location: `src/nouveau/vulkan/`, `src/nouveau/compiler/nak/sm20.rs`
   - Upstream `NAK` already contains a 3,155-line `sm20.rs` backend with Fermi `TexRef::Bound(idx)` implemented in `OpTex::encode()` (currently gated at `sm >= 30`), and `NVK` already supports Kepler (`0xa097`). See `vulkan-nouveau-aliveos/TODO.md` for Milestones 1–3 (`sm < 30` hardware-scoreboarded emission, `hasvk`-style 128 `TIC` / 32 `TSC` / 8 `SU` bound-descriptor lowering, `0x90c0` compute, DXVK 1.10.3, and Zink).
+
+---
+
+## 8. Split `0003` by Layer — Actionable Work Items
+
+Context: Mesa closed MR !47149 ("frontends/va: recreate the h264 decoder only for
+more references") unmerged on 2026-12-08. @nowrep's objection was **layering**,
+not correctness: the VA frontend is shared by radeonsi/i965/nouveau, so a
+nouveau-specific workaround does not belong there. @airlied then noted the driver
+fix already covers the hazard, so the frontend change was an optimisation without
+a real-world stream to justify it.
+
+The reason `0003` exists at all still holds — on Fermi (`GF106M`/`NVC3`, VP4),
+tearing down a decoder that is still in flight hangs the GPU (PFIFO
+`CTXSW_TIMEOUT`, `SCHED_ERROR 0d`). That fix belongs in the gallium nouveau
+driver, **not** the kernel (`nouveau-dkms` is unrelated: it carries VM_BIND/EXEC
+syncobj uAPI and reclocking for NVK/Vulkan). `0003` is already 100 % userspace
+Mesa; the work below is about splitting it so each layer is separable.
+
+### 8.1 Current state of `0003`
+
+`0003-nouveau-vaapi-vp4-fix-teardown-sync-and-m2mf-bounds.patch` mixes four
+layers across 10 files:
+
+| Layer | Files | Hunks |
+|---|---|---|
+| Gallium nouveau driver (teardown/fence) | `nouveau_fence.c`, `nouveau_screen.c`, `nouveau_vp3_video.c`, `nvc0_screen.c`, `nvc0_video.c` | 12 |
+| Gallium nouveau winsys | `winsys/nouveau/drm/nouveau.c` | 1 |
+| Gallium nouveau (transfer bounds) | `nvc0/nvc0_transfer.c` | 1 |
+| VA frontend (shared) | `va/surface.c`, `va/image.c`, `va/picture_h264.c` | 5 |
+
+### 8.2 Target layout — three patches, one deletion
+
+- [ ] **`0003-nouveau-vp4-decoder-teardown-sync.patch`** *(rename of current 0003)*
+  - Keep hunks in: `nouveau_fence.c` (both), `nouveau_screen.c`
+    (`nouveau_pushbuf_cb`), `nouveau_vp3_video.c` (all 4),
+    `nvc0_screen.c` (both), `nvc0_video.c` (both),
+    `winsys/nouveau/drm/nouveau.c`.
+  - Drop from it: `nvc0_transfer.c`, `va/surface.c`, `va/image.c`,
+    `va/picture_h264.c`.
+  - Rename because it will no longer touch VA or M2MF.
+
+- [ ] **`0017-nouveau-nvc0-m2mf-transfer-bounds.patch`** *(new)*
+  - Move the `nvc0_transfer.c` hunk here: defensive clamp of
+    `nvc0_m2mf_transfer_rect()` dimensions.
+  - Independent bug: prevents a `GF100_M2MF` `XY_OUT_OF_BOUNDS` hardware fault.
+    No VA dependency; applies standalone.
+
+- [ ] **`0018-va-interlaced-surface-size-and-upload-bounds.patch`** *(new)*
+  - Move `va/surface.c` (1 hunk: sync `surface->templat.interlaced`) and
+    `va/image.c` (3 hunks: `vlVaVideoSurfaceSize`, `vlVaGetImage`,
+    `vlVaUploadImage` clamp) here.
+  - Isolated deliberately: this is the shared VA frontend, the layer upstream is
+    trying to shrink. Keeping it separate means a Mesa bump can drop or rebase
+    it without disturbing the driver fixes.
+
+- [ ] **Delete the `va/picture_h264.c` hunk entirely.**
+  - The behaviour it provided is already delivered by the driver hunks kept in
+    the renamed `0003`: `nouveau_vp3_decoder_destroy()` waits on `ref_bo` /
+    `inter_bo` / `bsp_bo` and frees `dec->pushbuf` / `dec->channel` before
+    deleting the VP4 engine objects, and `nvc0_screen_destroy()` idles and
+    orders channel-first before releasing `eng3d..nvsw`.
+  - The frontend hunk only avoided *triggering* a teardown — a redundant
+    optimisation on top of a hazard already removed two files away in the same
+    patch. Nothing needs relocating.
+
+- [ ] Update `PKGBUILD` `source=()` and `sha256sums=()` for the new file names.
+
+### 8.3 Conflict check against the MR backports already in tree
+
+Verified — no conflicts, all three patches apply on top of `0001`–`0016`:
+
+- `0010` touches `va/picture_mpeg12.c` in the frontend only; no overlap with the
+  `va/image.c` / `va/surface.c` hunks moving to `0018`.
+- `0010`'s `nouveau_screen.c` hunk is in `nouveau_screen_bo_get_handle()`
+  (`whandle->size`); `0003`'s is in `nouveau_pushbuf_cb()`. Different functions,
+  both needed.
+- `0016` is VP2/`nv84` only — zero overlap.
+
+### 8.4 Not to be resubmitted upstream
+
+`va/picture_h264.c` — closed as !47149, correctly. Keep no local copy. If
+@nowrep later removes late decoder creation from the VA frontend, test it on the
+GT 555M first: nouveau sizes its buffers and VP reference slots from
+`max_references`, so that is the part needing verification on Fermi.
+
+### 8.5 Upstream status of each layer (checked against `main`, 2026-12-08)
+
+| Change | In `main`? | Open MR? |
+|---|---|---|
+| M2MF bounds clamp (`nvc0_transfer.c`) | No | No |
+| Subchannel teardown ordering (`nvc0_screen.c`) | No | No |
+| `nouveau_pushbuf_cb` fence guard (`nouveau_screen.c`) | No | No |
+| Fence state promotion (`nouveau_fence.c`) | No | No |
+| `obj->parent` on subchan (`winsys/.../nouveau.c`) | No | No |
+| VP4 teardown wait / `out_fence` (`nouveau_vp3_video.c`) | No | **!45340** (open) |
+| Interlaced surface size (`va/surface.c`) | No | No |
+| Upload clamp (`va/image.c`) | No | No |
+
+Nothing here is obsolete; it is simply unsubmitted. !45340 and !46660 are still
+`opened`, not merged, so the driver-layer fixes in `0003` remain the only
+working copies on this machine.
+
+### 8.6 Verification after the split
+
+- [ ] `0003` + `0017` + `0018` apply cleanly in order on a pristine
+      `mesa-26.3.1` + `0001`–`0016` tree.
+- [ ] `makepkg -f` builds from a **clean** `src/` (`rm -rf src` first — a cached
+      tree with `--noextract` silently skips newly added patches).
+- [ ] `testing/` in `vulkan-nouveau-aliveos` is unaffected (different project).
+- [ ] Byte-for-byte `YUV420p` comparison against software decode at `64x64`,
+      `640x360`, `854x480`, `1280x720`, `1920x1080`, `720x480` interlaced, plus
+      rapid-teardown stress with zero kernel errors — the same matrix used for
+      `26.3.1-1`.
+
+---
+
+## 9. OpenCL (`rusticl` on `nvc0`) — Patch Surface and Known Limits
+
+Finding: **OpenCL on this machine already compiles through `mesa-aliveos`'s patched
+`nv50_ir`.** No flag change is needed to benefit from the codegen patches.
+
+### 9.1 Driver linkage (verified)
+
+```
+/etc/OpenCL/vendors/rusticl.icd  →  libRusticlOpenCL.so.1     (opencl-mesa 1:26.3.1-3)
+/usr/lib/dri/nouveau_dri.so      →  owned by mesa-aliveos 26.3.1-9
+```
+
+rusticl loads the *installed* Gallium driver via the DRI loader, so every OpenCL
+kernel goes through `nv50_ir_ra.cpp` and `nv50_ir_from_nir.cpp` — the files
+patched by `0005` (RA spill retries), `0007` (interpolation lowering) and `0014`
+(constant rematerialisation on spill).
+
+`PKGBUILD` still has `-D gallium-rusticl=false`, so the OpenCL **frontend**
+(`src/gallium/frontends/rusticl/`) comes from stock `opencl-mesa`. That split is
+fine: the compiler lives in `nouveau_dri.so`, so codegen patches apply regardless.
+
+- [ ] Optional: flip `-D gallium-rusticl=true` in `mesa-aliveos` to own the
+      frontend too, and drop the `opencl-mesa` dependency. Only worth it if a
+      frontend-side fix is needed; otherwise the current split is simpler.
+
+### 9.2 Verified working (2026-12-08)
+
+`clpeak` on the native device:
+
+| Metric | Value |
+|---|---|
+| Device | `NVC3`, 3 CUs, 512 MHz, 3.0 GB, max alloc 2.0 GB |
+| FP32 `float` | 62.3 GFLOPS |
+| FP32 `float2` | 89.7 GFLOPS |
+| FP32 `float4` | 101 GFLOPS |
+| FP32 `float16` | 110 GFLOPS |
+
+(A prior session measured **326 GFLOPS** `float2` at `0f` pstate — same silicon,
+reclocked. Clock state dominates these numbers; compare only at matched pstate.)
+
+A `float4` multiply-add kernel round-trips correctly: `got [1,3,5,7]` = expected.
+
+### 9.3 Known limitation — vector ALU ops rejected by `nv50_ir`
+
+`cv2.GaussianBlur` on a `cv2.UMat` emits:
+
+```
+ERROR: nir_alu_instr only supported with 1 component!
+nvc0_program_translate:660 - shader translation failed: -2
+```
+
+Source, in `src/gallium/drivers/nouveau/codegen/nv50_ir_from_nir.cpp`
+(upstream code, *not* one of our patches):
+
+```c
+#define DEFAULT_CHECKS \
+      if (insn->def.num_components > 1) { \
+         ERROR("nir_alu_instr only supported with 1 component!\n"); \
+         return false; \
+      }
+```
+
+A blanket rejection of multi-component ALU instructions. It does not break all
+OpenCL — scalar and `float4` arithmetic work — but some kernels (OpenCV's blur
+among them) hit ops this guard refuses.
+
+- [ ] **If an OpenCL workload needs it:** identify which `nir_op` values fall
+      through `DEFAULT_CHECKS` with `num_components > 1`, and add vector handling
+      for the ones that matter (likely integer or bitwise ops where the visitor
+      only implements the scalar path). Same file `0007` already patches.
+- [ ] Track whether upstream Mesa lifts this guard; check before writing a patch.
+
+### 9.4 Practical note
+
+OpenCL is the *more mature* compute path on this hardware than NVK's Fermi
+bring-up: stock Gallium `nvc0` + rusticl, no non-conformance opt-in, and correct
+results. For any GPU compute workload, prefer it over `nvk-fermi` until the
+sampled-texture corruption in `vulkan-nouveau-aliveos/TODO.md` §12 is resolved.

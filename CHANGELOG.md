@@ -4,6 +4,33 @@ All notable changes to **mesa-aliveos** will be documented in this file.
 
 ---
 
+## [26.3.1-9] - 2026-12-08
+
+### Upstream Mesa MR `!46660` & `!45340` (`mesa-nouveau-fixes` `v2.2.0`) Import (`0015`, `0016`)
+- **`0015-mesa-mr46660-nouveau-progressive-video-and-vl-compositor.patch`**:
+  - `vl/compositor` (`0029`): Use `bob` fragment shaders instead of falling through to `weave` for `VL_COMPOSITOR_NONE` progressive YUV conversions/scaling. Verified on `NVC3` (`scale_vaapi=format=yuv420p` H.264 PSNR improved from `35.22 dB` to **`inf` / bit-exact** across Y, U, and V; MPEG-2 reached `67.56 dB`).
+  - `nvc0` (`0002`, `0011`): Implemented `nvc0_video_buffer_create_with_modifiers` (`pipe->create_video_buffer_with_modifiers`) for GStreamer's `va` plugin and `nvc0_dmabuf_storage_type` for multi-plane YUV DMABUF modifier queries.
+  - `nouveau/vp3` (`0002`, `0006`, `0021` `v2.1.0`): Enabled progressive `NV12` output on `nv98` (VP3), added `dec->bitplane_bo` wait during `nouveau_vp3_decoder_destroy()`, and reset `mpeg12_last_structure` to `FRAME` after a second field when target surfaces are immediately reused.
+  - `nv50/vp2` (`0002`): Enabled progressive video buffers on Tesla VP2 (`nv84`) via `nv50_blit_weave()`.
+- **`0016-mesa-mr45340-mr46660-nouveau-vp2-h264-mpeg2-fixes.patch`**:
+  - Imported all 12 Tesla VP2 (`nv84`: GeForce 8, 9, GT200) fixes from `mesa-nouveau-fixes` `v2.2.0` (`0022`–`0028` H.264 ring init, teardown wait, MV/reference slots, `PBSP`+`PVP2` pipelining; `0030`–`0034` MPEG-2 non-intra dequantization, field pictures, dual-prime prediction, skipped/vectorless macroblocks, and decode-only `VAEntrypointVLD` advertisement).
+
+---
+
+## [26.3.1-8] - 2026-12-08
+
+### Nouveau Fermi Constant Rematerialization (`0014`, reverted adaptive draw batching)
+- Reverted the experimental `0014` adaptive draw-batching patch: skipping `PUSH_KICK(push)` in `nvc0_draw_vbo()` before `nvc0_release_user_vbufs()` / `nouveau_bufctx_reset()` caused stale/overwritten dynamic buffer references (cursor trails and texture flickering in Vivaldi/Chromium).
+- **`0014-nouveau-codegen-rematerialize-constants-on-spill.patch`** (`nv50_ir_ra.cpp`):
+  - Rematerializes single-definition, unpredicated, unconstrained GPR `OP_MOV(FILE_IMMEDIATE)` and non-indirect `OP_LOAD(FILE_MEMORY_CONST)` values in `SpillCodeInserter::run()` instead of spilling and reloading via `FILE_MEMORY_LOCAL`.
+- **Verification on `NVC3` (`glmark2 --off-screen`)**:
+  - `ideas`: `159 FPS` -> `239 FPS` (**+50.3%**).
+  - `shadow`: `1067 FPS` -> `1269 FPS` (**+18.9%**).
+  - `terrain`: `61 FPS` -> `65 FPS` (**+6.6%**).
+  - Overall `glmark2` 3-scene score: `428` -> `523` (**+22.2%**).
+
+---
+
 ## [26.3.1-6] - 2026-12-03
 
 ### Nouveau Fermi Stability, Wayland EGL & `drirc` Fixes (`0011`, `0012`, `0013`)
