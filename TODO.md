@@ -318,8 +318,7 @@ sampled-texture corruption in `vulkan-nouveau-aliveos/TODO.md` §12 is resolved.
 
 Tracked here rather than bundling a separate `mesa/` tree inside `nouveau-dkms`:
 
-- [ ] **Evaluate & Test `nvc0` 32bpp MS0 Color Compression (`C32_2C` kind `0xd8`)**
-  - Source reference: `nouveau-dkms` PR #59 (`mesa/patches/0003-nvc0-compress-32bpp-color.patch`), touching `src/gallium/drivers/nouveau/nvc0/nvc0_miptree.c`.
-  - Enables compressed PTE kind `0xd8` (`C32_2C`) for MS0 32bpp color targets on Fermi through Pascal while keeping `PIPE_BIND_SCANOUT | PIPE_BIND_SHARED | PIPE_BIND_DISPLAY_TARGET` uncompressed, with `NVC0_NO_COMPRESSION=1` opt-out.
-  - **Required before enabling:** hardware A/B test on Fermi (`GF106M` / `GF108` / `GF119`, both onscreen and offscreen FBOs) checking for visual blur/corruption, `gf100_vmm_valid()` `-EINVAL`, and FPS/bandwidth delta (paired with `nouveau-dkms` `0037` small-BO guard).
-- [ ] **Bump `mesa-aliveos` to Mesa `26.3.2`** when ready and rebase existing `0001`–`0016` patches cleanly.
+- [x] **Evaluate & Test `nvc0` 32bpp MS0 Color Compression (`C32_2C` kind `0xd8`)** — merged in PR `#4` (`0017-nouveau-nvc0-compress-32bpp-color.patch`, `a8f4180`):
+  - Enables compressed PTE kind `0xd8` (`C32_2C`) for MS0 32bpp color targets gated on `NOUVEAU_GETPARAM_COMP_PAGE_SHIFT` (`0x1001`) while keeping `PIPE_BIND_SCANOUT | PIPE_BIND_SHARED | PIPE_BIND_DISPLAY_TARGET` uncompressed, preserving existing `MS2/4/8` & `Z32` compression on stock kernels, bounding comp-page padding via `NVC0_COMPRESS_MIN_KB` (default `64`), and keeping `NVC0_NO_COMPRESSION=1` opt-out.
+  - Verified on `GM108` (full sweep + old-kernel fallback) and `GF106M` (`NVC3`, Mesa `26.3.2-aliveos.1` OpenGL 4.6 + pixel-exact 4 MiB FBO readback).
+- [x] **Bump `mesa-aliveos` to Mesa `26.3.2`** — merged in PR `#4` (`26.3.2-1`, all patches `0001`–`0017` apply with `-F0`).
