@@ -2,6 +2,8 @@
 
 AliveOS patched Mesa package built on top of official Mesa releases using a clean patch queue (`CachyOS`-style PKGBUILD on upstream tarballs).
 
+Current base: **Mesa 26.3.2** (patches `0001`-`0017` apply with `-F0`).
+
 Provides universal x86_64 Gallium OpenGL and VA-API hardware video acceleration drivers while coexisting cleanly with Arch Linux's standalone `vulkan-radeon`, `vulkan-intel`, `vulkan-nouveau`, `vulkan-swrast`, and `opencl-mesa` packages.
 
 ## Key Fixes & Improvements (26.3.1-4)
@@ -21,6 +23,9 @@ Provides universal x86_64 Gallium OpenGL and VA-API hardware video acceleration 
   - Added experimental opt-in draw batching (`NOUVEAU_BATCH_DRAWS=1`) in `nvc0_vbo.c` to skip per-draw `PUSH_KICK(push)` and batch consecutive draws into fewer kernel pushbuf submissions (default off for compatibility; `NOUVEAU_BATCH_DRAWS=1 dolphin-emu` more than doubles MGS:TS FPS on `NVC3`).
   - Increased register allocator spill retry limit from `3` to `8` for high-register-pressure shaders.
   - Enabled GLSL `460` (`OpenGL 4.6`) feature level on `nvc0`.
+- **Nouveau `nvc0` 32bpp Color Tile Compression (`0017`)**:
+  - Selects `NV_MMU_PTE_KIND_C32_2C` (`0xd8`) for 32bpp MS0 color resources on the `gf100`/`gk104` and `gm200`/`gp100` MMU kind tables (Fermi through Pascal). `MS2/4/8` keep their existing kinds, 32bpp depth/stencil keeps the uncompressed MS0 kind, and scanout/shared/display-target surfaces stay tiled but uncompressed. `NVC0_NO_COMPRESSION=1` forces the uncompressed path.
+  - Gated on the UVMM comp-page shift from [`nouveau-dkms` #59](https://github.com/Twilight0/nouveau-dkms/pull/59) (`0038`); allocations are padded to the comp page and `NVC0_COMPRESS_MIN_KB` (default `64`) bounds the padding.
 - **Full Codec & x86_64 Gallium Support**:
   - Built with `-Dvideo-codecs=all`, `-Dgallium-va=enabled`, `-Dgallium-extra-hud=true`, and drivers `r300,r600,radeonsi,nouveau,virgl,svga,llvmpipe,softpipe,iris,crocus,i915,zink`.
 
@@ -39,7 +44,7 @@ sudo pacman -Syu mesa-aliveos
 Download the `.pkg.tar.zst` archive from [Releases](https://github.com/Twilight0/mesa-aliveos/releases/latest) and install:
 
 ```bash
-sudo pacman -U mesa-aliveos-26.3.1-1-x86_64.pkg.tar.zst
+sudo pacman -U mesa-aliveos-26.3.2-1-x86_64.pkg.tar.zst
 ```
 
 ### From AUR
