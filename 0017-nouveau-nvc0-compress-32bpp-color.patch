@@ -1,18 +1,18 @@
 diff -ruN a/src/gallium/winsys/nouveau/drm/nouveau.h b/src/gallium/winsys/nouveau/drm/nouveau.h
 --- a/src/gallium/winsys/nouveau/drm/nouveau.h
 +++ b/src/gallium/winsys/nouveau/drm/nouveau.h
-@@ -42,7 +42,10 @@
+@@ -42,8 +42,11 @@
     struct nouveau_object client;
     int fd;
     uint32_t version;
--};
 +   int comp_page_shift; /* -1 = not queried yet */
-+};
-+
-+int nouveau_drm_comp_page_shift(struct nouveau_drm *drm);
+ };
  
++int nouveau_drm_comp_page_shift(struct nouveau_drm *drm);
++
  struct nouveau_device {
     struct nouveau_object object;
+    uint32_t chipset;
 diff -ruN a/src/gallium/winsys/nouveau/drm/nouveau.c b/src/gallium/winsys/nouveau/drm/nouveau.c
 --- a/src/gallium/winsys/nouveau/drm/nouveau.c
 +++ b/src/gallium/winsys/nouveau/drm/nouveau.c
@@ -34,12 +34,10 @@ diff -ruN a/src/gallium/winsys/nouveau/drm/nouveau.c b/src/gallium/winsys/nouvea
     *pdrm = drm;
  
     drmVersionPtr ver = drmGetVersion(fd);
-@@ -86,6 +90,23 @@
- out_err:
-    nouveau_drm_del(pdrm);
+@@ -88,6 +92,23 @@
     return -EINVAL;
-+}
-+
+ }
+ 
 +int
 +nouveau_drm_comp_page_shift(struct nouveau_drm *drm)
 +{
@@ -55,9 +53,11 @@ diff -ruN a/src/gallium/winsys/nouveau/drm/nouveau.c b/src/gallium/winsys/nouvea
 +   }
 +
 +   return drm->comp_page_shift;
- }
- 
++}
++
  void
+ nouveau_drm_del(struct nouveau_drm **pdrm)
+ {
 diff -ruN a/src/gallium/drivers/nouveau/nouveau_screen.h b/src/gallium/drivers/nouveau/nouveau_screen.h
 --- a/src/gallium/drivers/nouveau/nouveau_screen.h
 +++ b/src/gallium/drivers/nouveau/nouveau_screen.h
@@ -74,7 +74,7 @@ diff -ruN a/src/gallium/drivers/nouveau/nouveau_screen.h b/src/gallium/drivers/n
 diff -ruN a/src/gallium/drivers/nouveau/nvc0/nvc0_miptree.c b/src/gallium/drivers/nouveau/nvc0/nvc0_miptree.c
 --- a/src/gallium/drivers/nouveau/nvc0/nvc0_miptree.c
 +++ b/src/gallium/drivers/nouveau/nvc0/nvc0_miptree.c
-@@ -158,11 +158,24 @@
+@@ -158,11 +158,25 @@
           }
           break;
        case 32:
@@ -95,7 +95,8 @@ diff -ruN a/src/gallium/drivers/nouveau/nvc0/nvc0_miptree.c b/src/gallium/driver
 +                * that reach the default case (Z24S8) keep the
 +                * uncompressed MS0 kind; Z32 formats are handled above.
 +                */
-+               if (!util_format_is_depth_or_stencil(format))
++               if (!util_format_is_depth_or_stencil(format) &&
++                   nouveau_drm_comp_page_shift(nouveau_screen(pscreen)->drm) != 0)
 +                  tile_flags = 0xd8;
 +               else
 +                  tile_flags = 0xfe;
@@ -103,11 +104,10 @@ diff -ruN a/src/gallium/drivers/nouveau/nvc0/nvc0_miptree.c b/src/gallium/driver
              case 1: tile_flags = 0xdd; break;
              case 2: tile_flags = 0xdf; break;
              case 3: tile_flags = 0xe4; break;
-@@ -197,6 +210,16 @@
-       return 0;
+@@ -198,6 +212,16 @@
     if (unlikely(mt->base.base.flags & NOUVEAU_RESOURCE_FLAG_LINEAR))
        return 0;
-+
+ 
 +   /* The display engine does not advertise a compressed scanout modifier.
 +    * MSAA attachments cannot be scanout, so only guard MS0: keep those
 +    * surfaces tiled but uncompressed.  This preserves the existing MS2/4/8
@@ -117,42 +117,44 @@ diff -ruN a/src/gallium/drivers/nouveau/nvc0/nvc0_miptree.c b/src/gallium/driver
 +                           (PIPE_BIND_SCANOUT | PIPE_BIND_SHARED |
 +                            PIPE_BIND_DISPLAY_TARGET)))
 +      compressed = false;
- 
++
     return nvc0_choose_tiled_storage_type(pscreen, mt->base.base.format, ms, compressed);
  }
-@@ -452,7 +475,8 @@
+ 
+@@ -452,7 +476,8 @@
     struct nouveau_drm *drm = nouveau_screen(pscreen)->drm;
     struct nv50_miptree *mt = CALLOC_STRUCT(nv50_miptree);
     struct pipe_resource *pt = &mt->base.base;
 -   bool compressed = drm->version >= 0x01000101;
-+   bool compressed = nouveau_drm_comp_page_shift(drm) != 0 &&
++   bool compressed = drm->version >= 0x01000101 &&
 +                     !debug_get_bool_option("NVC0_NO_COMPRESSION", false);
     int ret;
     union nouveau_bo_config bo_config;
     uint32_t bo_flags;
-@@ -532,6 +556,28 @@
+@@ -532,6 +557,29 @@
     }
     bo_config.nvc0.tile_mode = mt->level[0].tile_mode;
  
-+   /* Compressed resources need a comp-capable page.  Pad the BO to one page
-+    * and keep resources below the threshold uncompressed, mirroring the NVK
-+    * policy.  NVC0_COMPRESS_MIN_KB=0 compresses every compressible resource.
++   /* The new 32bpp MS0 color kind (0xd8) needs a comp-capable page.  Pad the
++    * BO to one page and keep resources below the threshold uncompressed,
++    * mirroring the NVK policy.  Existing MS2/4/8 and Z32 kinds keep their
++    * upstream behaviour.  NVC0_COMPRESS_MIN_KB=0 compresses every 0xd8
++    * resource.
 +    */
-+   if (compressed && count == 0 && bo_config.nvc0.memtype) {
-+      const unsigned ms = util_logbase2(mt->base.base.nr_samples);
++   if (bo_config.nvc0.memtype == 0xd8 && count == 0) {
 +      const uint32_t uncompressed_kind =
-+         nvc0_choose_tiled_storage_type(pscreen, mt->base.base.format, ms, false);
++         nvc0_choose_tiled_storage_type(pscreen, mt->base.base.format, 0, false);
 +      const int64_t min_KB = debug_get_num_option("NVC0_COMPRESS_MIN_KB", 64);
 +      const uint64_t min_B = min_KB > 0 ? (uint64_t)min_KB * 1024 : 0;
-+      const uint64_t comp_page = 1ULL << nouveau_drm_comp_page_shift(drm);
++      const int shift = nouveau_drm_comp_page_shift(drm);
 +
-+      if (bo_config.nvc0.memtype != uncompressed_kind) {
-+         if (mt->total_size < min_B) {
-+            bo_config.nvc0.memtype = uncompressed_kind;
-+         } else if (comp_page) {
-+            mt->total_size = (mt->total_size + comp_page - 1) &
-+                             ~(comp_page - 1);
-+         }
++      if (!shift || mt->total_size < min_B) {
++         bo_config.nvc0.memtype = uncompressed_kind;
++      } else {
++         const uint64_t comp_page = 1ULL << shift;
++
++         mt->total_size = (mt->total_size + comp_page - 1) &
++                          ~(comp_page - 1);
 +      }
 +   }
 +
