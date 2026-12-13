@@ -2,6 +2,8 @@
 
 AliveOS patched Mesa package built on top of official Mesa releases using a clean patch queue (`CachyOS`-style PKGBUILD on upstream tarballs).
 
+Current base: **Mesa 26.3.2** (patches `0001`-`0017` apply with `-F0`).
+
 Provides universal x86_64 Gallium OpenGL and VA-API hardware video acceleration drivers while coexisting cleanly with Arch Linux's standalone `vulkan-radeon`, `vulkan-intel`, `vulkan-nouveau`, `vulkan-swrast`, and `opencl-mesa` packages.
 
 ## Key Fixes & Improvements (26.3.1-4)
@@ -42,7 +44,7 @@ sudo pacman -Syu mesa-aliveos
 Download the `.pkg.tar.zst` archive from [Releases](https://github.com/Twilight0/mesa-aliveos/releases/latest) and install:
 
 ```bash
-sudo pacman -U mesa-aliveos-26.3.1-1-x86_64.pkg.tar.zst
+sudo pacman -U mesa-aliveos-26.3.2-1-x86_64.pkg.tar.zst
 ```
 
 ### From AUR

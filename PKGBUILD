@@ -1,8 +1,8 @@
 # Maintainer: Twilight0 <twilight0@vivaldi.net>
 
 pkgname=mesa-aliveos
-pkgver=26.3.1
-pkgrel=11
+pkgver=26.3.2
+pkgrel=1
 pkgdesc="Open-source OpenGL and VA-API drivers (AliveOS patched Mesa)"
 url="https://github.com/Twilight0/mesa-aliveos"
 arch=('x86_64')
@@ -87,7 +87,7 @@ source=(
   "0017-nouveau-nvc0-compress-32bpp-color.patch"
 )
 sha256sums=(
-  '4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961'
+  'a517285df253e605b5f5cb3ed600c2b2d44540e32ce46aa118d244bec89b103d'
   'c637763ede739aaedd7527e2cc224243d661156fde7983e6ed52a30a7db8961d'
   '91306d2f4d5373d6db98ea53dc4824ccf2ddd5d6c8be352081aabe75f4000a56'
   'e7fee31b145500b795f4e551ff6da37c0001216789b3cf38923cf497448b58fd'

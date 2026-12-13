@@ -4,14 +4,17 @@ All notable changes to **mesa-aliveos** will be documented in this file.
 
 ---
 
-## [26.3.1-11] - 2026-12-13
+## [26.3.2-1] - 2026-12-13
+
+### Mesa 26.3.2 Rebase
+- Bumped the base tarball to Mesa `26.3.2`. All patches `0001`-`0017` apply cleanly with `-F0`; the only packaging change is the new tarball SHA-256.
 
 ### Nouveau `nvc0` 32bpp Color Tile Compression (`0017`)
 - `0017-nouveau-nvc0-compress-32bpp-color.patch`: select `NV_MMU_PTE_KIND_C32_2C` (`0xd8`) for 32bpp MS0 **color** resources. The kind is present in both the `gf100`/`gk104` and `gm200`/`gp100` MMU kind tables, so it covers Fermi through Pascal. `MS2/4/8` keep their existing kinds; 32bpp depth/stencil formats that reach the default case (`Z24S8`) keep the uncompressed MS0 kind, and scanout/shared/display-target surfaces stay tiled but uncompressed.
 - Compression is gated on `NOUVEAU_GETPARAM_COMP_PAGE_SHIFT` from [`nouveau-dkms` #59](https://github.com/Twilight0/nouveau-dkms/pull/59) (`0038`), so a kernel without the UVMM comp-page support cannot enable the compressed kind. The allocation is padded to the comp page; `NVC0_COMPRESS_MIN_KB` bounds the padding (default `64`, `0` = every compressible resource) and `NVC0_NO_COMPRESSION=1` is the A/B opt-out.
 
 ### Packaging
-- `pkgrel` bump (`26.3.1-10` -> `26.3.1-11`), with `0017` added to `source` and `sha256sums`.
+- Package version `26.3.2-1`; `0017` added to `source` and `sha256sums`, tarball SHA-256 updated.
 
 ---
 
