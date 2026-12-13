@@ -2,7 +2,7 @@
 
 pkgname=mesa-aliveos
 pkgver=26.3.1
-pkgrel=10
+pkgrel=11
 pkgdesc="Open-source OpenGL and VA-API drivers (AliveOS patched Mesa)"
 url="https://github.com/Twilight0/mesa-aliveos"
 arch=('x86_64')
@@ -84,6 +84,7 @@ source=(
   "0014-nouveau-codegen-rematerialize-constants-on-spill.patch"
   "0015-mesa-mr46660-nouveau-progressive-video-and-vl-compositor.patch"
   "0016-mesa-mr45340-mr46660-nouveau-vp2-h264-mpeg2-fixes.patch"
+  "0017-nouveau-nvc0-compress-32bpp-color.patch"
 )
 sha256sums=(
   '4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961'
@@ -103,6 +104,7 @@ sha256sums=(
   '464ff59c9f28b8eff3a821357a5906120e663341d0cae473c45b75a70c1307b1'
   'c7e901ebc5bbf4794d987d4c9c9f3e4a394ca04a2cef69231e6fb5f242a2e2ff'
   'e01881c35e094055ba6477fa490f8cd6cb2262e4301b810c70831c15f92c4e6c'
+  'aa28d02cf22249135976df8192582e804ddf45112190f4cc8513b8aca3e08163'
 )
 
 prepare() {
