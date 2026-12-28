@@ -46,8 +46,8 @@ Both approaches were implemented and verified on dedicated git branches in `src-
 
 ## 4. Additional Verification & Packaging
 
-- [ ] Test MPEG-1/2 and VC-1 hardware decoding clips through VA-API to confirm VP4 teardown and fence sync beyond H.264.
-- [ ] Check `src/gallium/frontends/va/decode.c` (`handleVASliceDataBufferType`) for packed multi-slice H.264 buffers without start codes between slices.
+- [x] Test MPEG-1/2 hardware decoding clips through VA-API to confirm VP4 teardown and fence sync beyond H.264 (verified on `GF106` / `NVC3`, `mesa-aliveos 26.3.2-1`: MPEG-1 `320×240` **bit-exact**, MPEG-2 `640×360` **PSNR=66.11 dB**, 10× rapid teardown stress pass, zero kernel faults; VC-1 still needs a sample clip since `ffmpeg` lacks a built-in VC-1 encoder).
+- [x] Check `src/gallium/frontends/va/decode.c` (`handleVASliceDataBufferType`) for packed multi-slice H.264 buffers (verified 4-slice `640×360` H.264 **bit-exact** + 10× rapid teardown stress pass on `NVC3`, zero kernel faults).
 - [x] **Package & distribute `mesa-aliveos` 26.3.1-1** — published to GitHub (`Twilight0/mesa-aliveos`), AUR (`mesa-aliveos`), and `aliveos-repo` (`v26.3.1-1`).
 - [x] **Import remaining `francesco-stimola/mesa-nouveau-fixes` (`v2.2.0`, MR `!46660` & `!45340`) patches (`0015`, `0016`)**
   - `0015`: `vl/compositor` progressive `VL_COMPOSITOR_NONE` `bob` fix (`35.22 dB -> inf` bit-exact H.264 `scale_vaapi` PSNR on `NVC3`), `nvc0_video_buffer_create_with_modifiers` for GStreamer VA, `nvc0_dmabuf_storage_type`, VP3 (`nv98`) progressive `NV12` + `bitplane_bo` teardown wait + `mpeg12_last_structure` reset, and VP2 (`nv84`) progressive `nv50_blit_weave`.
@@ -87,12 +87,17 @@ Both approaches were implemented and verified on dedicated git branches in `src-
   - Added `<device driver="nouveau">` setting `mesa_glthread_driver=false` and `mesa_glthread_app_profile=0` by default.
 - [x] **Missing Native OpenGL 4.5 / 4.6 Extensions on `nvc0`**
   - Verified in `nvc0_screen.c` and `glxinfo` on `NVC3`: `GL_ARB_indirect_parameters`, `GL_ARB_pipeline_statistics_query`, `GL_ARB_transform_feedback_overflow_query`, and `GL_ARB_gl_spirv` are already exposed.
-- [ ] **Mesa Rusticl: Raise `CL_DEVICE_MAX_MEM_ALLOC_SIZE`**
-  - Location: `src/gallium/drivers/nouveau/nvc0/`
-  - Raise single-buffer allocation cap from 25% of VRAM (`768 MiB`) to ~90% (`~2.75 GiB`) so `llama.cpp` and `CLBlast` can load quantized SLM weights into contiguous buffers.
+- [x] **Mesa Rusticl: `CL_DEVICE_MAX_MEM_ALLOC_SIZE`** *(already set in `nvc0_screen.c`)*
+  - Location: `src/gallium/drivers/nouveau/nvc0/nvc0_screen.c:184-185`
+  - Verified on `NVC3` (`RUSTICL_ENABLE=nouveau clinfo`): `nvc0_screen.c` already exposes `caps->max_mem_alloc_size = caps->max_global_size = nouveau_device_get_global_mem_size(dev)`. `rusticl` caps `CL_DEVICE_MAX_MEM_ALLOC_SIZE` at `2147483647` (`2047 MiB`, `i32::MAX`) out of `3063 MiB` global VRAM (not 25% / `768 MiB`).
 - [ ] **Mesa Rusticl: Enable `gallium-rusticl` & Optimize `h2d_pinned` Upload Throughput**
   - Files: `PKGBUILD` (`-D gallium-rusticl=true`), `src/gallium/drivers/nouveau/nouveau_buffer.c`, `nvc0/nvc0_transfer.c`
-  - Unify OpenCL/Rusticl with `mesa-aliveos` `nv50_ir` patches (e.g. `0011` SSBO bounds clamping) and investigate why `clpeak` `h2d_pinned` measures `1.18 GB/s` while `d2h_pinned` reaches `8.23 GB/s` on `NVC3`.
+  - Root cause isolated on `NVC3` (`64 MiB × 10` microbench): pure GPU `clEnqueueCopyBuffer` is symmetric (`h2d = 2.00 GB/s`, `d2h = 1.95 GB/s`), and pure CPU `memcpy` on `pin_buf` is symmetric (`write = 1.61 GB/s`, `read = 1.82 GB/s`). The `h2d_pinned` (`0.39 GB/s`) vs `d2h_pinned` (`2.83 GB/s`) asymmetry comes from `nouveau_buffer_transfer_map()`:
+    1. Every `clEnqueueWriteBuffer` allocates/maps/frees a fresh GART staging BO (`nouveau_mm_allocate` + `BO_MAP`) and copies `host -> GART` before `nvc0_m2mf_copy_linear(VRAM, GART)` (`h2d_before_d2h = 0.65 GB/s`).
+    2. After any `clEnqueueReadBuffer`, `nouveau_buffer_cache()` keeps a persistent `buf->data` sysmem shadow copy, turning later `d2h` reads into RAM-to-RAM `memcpy` (`2.83 GB/s`) while forcing later `h2d` writes through an extra copy (`host -> buf->data -> GART -> VRAM`, dropping to `0.58 GB/s`).
+- [x] **Handle `nir_op` `pack`/`unpack_32_2x16` Ops in `nv50_ir_from_nir.cpp` (Issue `#2` — Cemu OpenGL 4.6)**
+  - File: `src/gallium/drivers/nouveau/codegen/nv50_ir_from_nir.cpp` (`0018`)
+  - Implemented `nir_op_unpack_32_2x16`, `nir_op_unpack_32_2x16_split_x`, `nir_op_unpack_32_2x16_split_y`, `nir_op_pack_32_2x16`, and `nir_op_pack_32_2x16_split`.
 
 ## 7. Hardware Video Encoding, Hybrid H.265/HEVC & Vulkan (`VA-API` / `nvk-fermi`)
 

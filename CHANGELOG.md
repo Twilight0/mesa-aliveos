@@ -4,6 +4,21 @@ All notable changes to **mesa-aliveos** will be documented in this file.
 
 ---
 
+## [26.3.2-2] - 2026-12-28
+
+### Nouveau Codegen `32_2x16` Pack/Unpack Support (`0018`)
+- `0018-nouveau-codegen-handle-32-2x16-pack-unpack.patch`: handle `nir_op_unpack_32_2x16`, `nir_op_unpack_32_2x16_split_x`, `nir_op_unpack_32_2x16_split_y`, `nir_op_pack_32_2x16`, and `nir_op_pack_32_2x16_split` in `nv50_ir_from_nir.cpp` (using `OP_SHR` + `OP_CVT` `U32 -> U16` for unpack, and `OP_CVT` `U16 -> U32` + `OP_INSBF` for pack).
+- Fixes Cemu OpenGL 4.6 shader translation failures (`ERROR: unknown nir_op unpack_32_2x16_split_y` / `nvc0_program_translate:660 - shader translation failed: -2`, Issue `#2`).
+
+### Verification & Docs
+- Verified VA-API MPEG-1 (`320×240` bit-exact), MPEG-2 (`640×360` `PSNR=66.11 dB`), 4-slice H.264 (`640×360` bit-exact), and 10× rapid teardown stress on `GF106M` (`NVC3`, `VP4`) with zero kernel faults.
+- Updated `TODO.md` §6 (`rusticl`): noted `CL_DEVICE_MAX_MEM_ALLOC_SIZE` is already exposed (`2047 MiB`, capped at `i32::MAX` by `rusticl`) and isolated the `h2d_pinned` (`0.39 GB/s`) vs `d2h_pinned` (`2.83 GB/s`) asymmetry to `nouveau_buffer_transfer_map()` staging allocation and `buf->data` sysmem shadow caching (while pure GPU `clEnqueueCopyBuffer` is symmetric at `2.00` vs `1.95 GB/s`).
+
+### Packaging
+- Package version `26.3.2-2`; `0018` added to `source` and `sha256sums`.
+
+---
+
 ## [26.3.2-1] - 2026-12-13
 
 ### Mesa 26.3.2 Rebase
