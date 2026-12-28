@@ -66,3 +66,19 @@ makepkg -si
 - [CHANGELOG.md](CHANGELOG.md) — release history and included patches
 - [NOTES-nvc0-m2mf-xy-out-of-bounds.md](NOTES-nvc0-m2mf-xy-out-of-bounds.md) — root-cause analysis of Fermi VP4 and M2MF bugs
 - [TODO.md](TODO.md) — ongoing investigations (Dolphin PR #14993 `gl_FragCoord.z`, Chromium progressive `NV12` DMABUF export)
+
+## Support
+
+This project is free and open-source software, maintained by Twilight0.
+It is provided free of charge; no physical goods, paid support, priority
+service, or other benefits are sold.
+
+If the project helps keep your older NVIDIA GPU useful on a modern Linux
+system, you can voluntarily sponsor its maintenance through
+[GitHub Sponsors](https://github.com/sponsors/Twilight0) or
+[Open Collective](https://opencollective.com/nouveau-dkms).
+Sponsorship supports maintainer time, hardware testing, documentation, and
+releases. It does not purchase software, support, or priority treatment.
+
+Questions and problem reports are welcome through GitHub Issues and
+Discussions. Monthly sponsorships can be cancelled at any time.
