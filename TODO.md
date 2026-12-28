@@ -110,9 +110,16 @@ Both approaches were implemented and verified on dedicated git branches in `src-
 - [ ] **Hybrid CPU + GPU Compute H.265/HEVC Encoder (`VAProfileHEVCMain` + `VAEntrypointEncSlice`)**
   - Natural extension after the hybrid H.264 compute encoder (~60% of GPU compute scaffolding — pyramid downscaler, hierarchical `SAD/SATD` motion estimation, rate control, VA-API encode plumbing — transfers directly).
   - Target a constrained real-time subset (e.g., `16x16` / `32x32` CUs, fast 1-pass CBR/CQP, simplified intra modes, GPU hierarchical ME + transform/quant/loop-filter + CPU rate control & CABAC packing) for OBS / screen recording / streaming.
-- [ ] **Kepler (`GK104+`) & Maxwell (`GM107+`) Fixed-Function `MSENC` (`0x1c8000`) VA-API Encode**
-  - Files: `src/gallium/drivers/nouveau/nve4/`, `nv50/`
+- [ ] **Kepler (`GK104+`) & Maxwell (`GM107+`) Fixed-Function `MSENC` (`0x1c2000` / `0x1c8000`) VA-API Encode**
+  - Files: `src/gallium/drivers/nouveau/nve4/`, `nvc0/`, `nv50/`
   - Expose hardware `NVENC`/`MSENC` H.264 encoding via Gallium VA-API.
+- [ ] **Investigate `@Youssef3mk`'s Kepler (`GK104`) VP5 Video Decode & NVENC Encode Patches**
+  - Sources: [`Youssef3mk/mesa-git`](https://github.com/Youssef3mk/mesa-git) (userspace) paired with [`Youssef3mk/kernelpatch/patches`](https://github.com/Youssef3mk/kernelpatch/tree/main/patches) (`0002-video_deoce_gk104_fix.patch`, `0003_video_decode_gk104.patch`, `0004_video_encode_gk104.patch`; kernel audit tracked in [`Twilight0/nouveau-dkms/docs/TODO.md`](https://github.com/Twilight0/nouveau-dkms/blob/master/docs/TODO.md), Discussion `#51`).
+  - **VP5 Decode & VA-API Plumbing**: Audit `va.patch`, `video.patch`, `0004-mesa-nouveau-gbm-nv12-multiplane.patch`, and `0010-mesa-vl-fix-rgb-to-yuv-gfx-csc-matrix.patch` against existing `mesa-aliveos` VA-API/progressive-NV12 patches (`0003`, `0010`, `0015`, `0016`) to separate Kepler VP5 decode fixes from already-merged or Fermi-conflicting changes.
+  - **Kepler (`GK104`) NVENC H.264 Encode**: Audit `0001-mesa-nouveau-gk104-nvenc-channel.patch`, `0002-mesa-gk104-h264-encode.patch`, `0009-mesa-nouveau-gk104-h264-rc-range.patch`, and `0011-mesa-nouveau-gk104-h264-encode-limits-perf.patch` for:
+    - Kernel UAPI alignment (`NOUVEAU_FIFO_ENGINE_NVENC = 0x400`, `GK104_NVENC` class `0x90b7`, `nouveau/nve4_fuc1c2` firmware) and clean fallback on stock kernels and non-NVENC GPUs (such as Fermi `GF106M`).
+    - Encoder teardown/fence safety (no PFIFO hangs), rate-control behavior, and real-world validation with `ffmpeg -c:v h264_vaapi`, OBS Studio, and GStreamer.
+    - Clean portability onto `mesa-aliveos` (`26.3.2+`) and generalization beyond `GK104` (`0xe4`) to other Kepler (`GK106`/`GK107`/`GK110`/`GK208`) and Maxwell 1 (`GM107`) GPUs.
 - [ ] **Fermi Vulkan 1.0 / 1.1 (`nvk-fermi`) & Zink** — *Tracked in sibling project `vulkan-nouveau-aliveos`*
   - Location: `src/nouveau/vulkan/`, `src/nouveau/compiler/nak/sm20.rs`
   - Upstream `NAK` already contains a 3,155-line `sm20.rs` backend with Fermi `TexRef::Bound(idx)` implemented in `OpTex::encode()` (currently gated at `sm >= 30`), and `NVK` already supports Kepler (`0xa097`). See `vulkan-nouveau-aliveos/TODO.md` for Milestones 1–3 (`sm < 30` hardware-scoreboarded emission, `hasvk`-style 128 `TIC` / 32 `TSC` / 8 `SU` bound-descriptor lowering, `0x90c0` compute, DXVK 1.10.3, and Zink).
